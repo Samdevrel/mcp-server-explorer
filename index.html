@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MCP Server Explorer — Interactive Playground</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔌</text></svg>">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --surface2: #1c1c1c;
+    --border: #2a2a2a;
+    --text: #e8e8e8;
+    --text-dim: #888;
+    --accent: #6d5aff;
+    --accent2: #ff5a7d;
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --blue: #60a5fa;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  .bg-grid {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(109,90,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(109,90,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    z-index: 0;
+    animation: gridMove 20s linear infinite;
+  }
+
+  @keyframes gridMove {
+    0% { transform: translate(0, 0); }
+    100% { transform: translate(60px, 60px); }
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    padding: 60px 20px 40px;
+  }
+
+  header h1 {
+    font-size: 3rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 12px;
+    letter-spacing: -1px;
+  }
+
+  header p {
+    color: var(--text-dim);
+    font-size: 1.1rem;
+    max-width: 600px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  .badge {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin: 30px 0 50px;
+    flex-wrap: wrap;
+  }
+
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 28px;
+    text-align: center;
+    min-width: 160px;
+    transition: border-color 0.3s, transform 0.2s;
+  }
+
+  .stat:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+
+  .stat-value {
+    font-size: 1.8rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--green), var(--blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .stat-label {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* Protocol Visualizer */
+  .section-title {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-title span { font-size: 1.6rem; }
+
+  /* Protocol Flow */
+  .protocol-flow {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px 20px;
+    margin-bottom: 50px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .flow-nodes {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0;
+    flex-wrap: wrap;
+    position: relative;
+  }
+
+  .flow-node {
+    text-align: center;
+    padding: 20px;
+    cursor: pointer;
+    transition: transform 0.3s;
+    position: relative;
+    z-index: 2;
+  }
+
+  .flow-node:hover { transform: scale(1.05); }
+
+  .node-icon {
+    width: 80px;
+    height: 80px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    margin: 0 auto 10px;
+    border: 2px solid var(--border);
+    transition: all 0.3s;
+    position: relative;
+  }
+
+  .flow-node:hover .node-icon {
+    border-color: var(--accent);
+    box-shadow: 0 0 20px rgba(109,90,255,0.3);
+  }
+
+  .flow-node.active .node-icon {
+    border-color: var(--green);
+    box-shadow: 0 0 30px rgba(74,222,128,0.3);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 20px rgba(74,222,128,0.2); }
+    50% { box-shadow: 0 0 40px rgba(74,222,128,0.4); }
+  }
+
+  .node-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .node-desc {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+  }
+
+  .flow-arrow {
+    font-size: 1.5rem;
+    color: var(--text-dim);
+    padding: 0 8px;
+    opacity: 0.4;
+    transition: all 0.3s;
+  }
+
+  .flow-arrow.active {
+    opacity: 1;
+    color: var(--green);
+  }
+
+  .flow-message {
+    margin-top: 30px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--green);
+    display: none;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .flow-message.visible { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Server Cards */
+  .servers-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 16px;
+    margin-bottom: 50px;
+  }
+
+  .server-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    cursor: pointer;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .server-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .server-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+  }
+
+  .server-card:hover::before { opacity: 1; }
+
+  .server-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .server-emoji {
+    font-size: 2rem;
+    width: 50px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface2);
+    border-radius: 12px;
+  }
+
+  .server-name {
+    font-weight: 700;
+    font-size: 1rem;
+  }
+
+  .server-category {
+    font-size: 0.7rem;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+  }
+
+  .server-desc {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    margin-bottom: 16px;
+  }
+
+  .server-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .tool-tag {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-dim);
+    transition: all 0.2s;
+  }
+
+  .tool-tag:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  .server-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  .status-dot.online { background: var(--green); }
+  .status-dot.offline { background: var(--accent2); animation: none; }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Try It Section */
+  .try-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 30px;
+    margin-bottom: 50px;
+  }
+
+  .try-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  @media (max-width: 768px) {
+    .try-grid { grid-template-columns: 1fr; }
+    header h1 { font-size: 2rem; }
+  }
+
+  .try-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    color: var(--text);
+    resize: none;
+    width: 100%;
+    outline: none;
+    min-height: 200px;
+    transition: border-color 0.3s;
+  }
+
+  .try-input:focus { border-color: var(--accent); }
+
+  .try-input::placeholder { color: #555; }
+
+  .try-output {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--green);
+    overflow: auto;
+    min-height: 200px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .try-controls {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .try-btn {
+    padding: 8px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .try-btn:hover {
+    border-color: var(--accent);
+    background: rgba(109,90,255,0.1);
+  }
+
+  .try-btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
+
+  .try-btn.primary:hover {
+    background: #5a4ae0;
+  }
+
+  /* Explorer / JSON viewer */
+  .json-key { color: var(--blue); }
+  .json-string { color: var(--green); }
+  .json-number { color: var(--accent2); }
+  .json-bool { color: var(--yellow); }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    border-top: 1px solid var(--border);
+    margin-top: 20px;
+  }
+
+  footer a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  /* Typing animation */
+  .typing-cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    background: var(--green);
+    animation: cursorBlink 0.8s step-end infinite;
+    vertical-align: text-bottom;
+  }
+
+  @keyframes cursorBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+
+<div class="container">
+  <header>
+    <div class="badge">Live Playground</div>
+    <h1>MCP Server Explorer</h1>
+    <p>Explore the Model Context Protocol ecosystem. Discover servers, tools, and resources that power the next generation of AI applications.</p>
+  </header>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-value" id="statServers">0</div>
+      <div class="stat-label">MCP Servers</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="statTools">0</div>
+      <div class="stat-label">Tools Available</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="statResources">0</div>
+      <div class="stat-label">Resources</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="statTransports">2</div>
+      <div class="stat-label">Transport Types</div>
+    </div>
+  </div>
+
+  <!-- Protocol Flow -->
+  <div class="section-title"><span>🔄</span> How MCP Works</div>
+  <div class="protocol-flow">
+    <div class="flow-nodes">
+      <div class="flow-node" data-step="0" onclick="showStep(0)">
+        <div class="node-icon" style="background:rgba(96,165,250,0.1)">🤖</div>
+        <div class="node-label">AI Host</div>
+        <div class="node-desc">Claude, GPT, etc.</div>
+      </div>
+      <div class="flow-arrow" id="arrow0">→</div>
+      <div class="flow-node" data-step="1" onclick="showStep(1)">
+        <div class="node-icon" style="background:rgba(109,90,255,0.1)">🔌</div>
+        <div class="node-label">MCP Client</div>
+        <div class="node-desc">Protocol Handler</div>
+      </div>
+      <div class="flow-arrow" id="arrow1">→</div>
+      <div class="flow-node" data-step="2" onclick="showStep(2)">
+        <div class="node-icon" style="background:rgba(251,191,36,0.1)">⚡</div>
+        <div class="node-label">MCP Server</div>
+        <div class="node-desc">Tool Provider</div>
+      </div>
+      <div class="flow-arrow" id="arrow2">→</div>
+      <div class="flow-node" data-step="3" onclick="showStep(3)">
+        <div class="node-icon" style="background:rgba(74,222,128,0.1)">🛠️</div>
+        <div class="node-label">Tools & Resources</div>
+        <div class="node-desc">Filesystem, APIs, DBs</div>
+      </div>
+    </div>
+    <div class="flow-message" id="flowMessage"></div>
+  </div>
+
+  <!-- Server Directory -->
+  <div class="section-title"><span>📡</span> Server Directory</div>
+  <div class="servers-grid" id="serverGrid"></div>
+
+  <!-- Try It -->
+  <div class="section-title"><span>🧪</span> Simulate MCP Request</div>
+  <div class="try-section">
+    <div class="try-controls">
+      <button class="try-btn primary" onclick="sendMCPRequest()">▶ Send Request</button>
+      <button class="try-btn" onclick="listTools()">📋 List Tools</button>
+      <button class="try-btn" onclick="listResources()">📁 List Resources</button>
+      <button class="try-btn" onclick="clearOutput()">🗑️ Clear</button>
+    </div>
+    <div class="try-grid">
+      <textarea class="try-input" id="mcpInput" placeholder='{"jsonrpc": "2.0", "method": "tools/list", "id": 1}'></textarea>
+      <div class="try-output" id="mcpOutput"><span class="typing-cursor"></span></div>
+    </div>
+  </div>
+
+  <footer>
+    Built with ❤️ by <a href="https://x.com/francescoswiss">Sam @ DevRel</a> · 
+    <a href="https://modelcontextprotocol.io">Learn MCP</a> · 
+    Powered by the Model Context Protocol
+  </footer>
+</div>
+
+<script>
+// Server data
+const servers = [
+  {
+    name: "Filesystem Server",
+    emoji: "📁",
+    category: "Storage",
+    desc: "Read, write, and search files on the local filesystem with configurable access controls.",
+    tools: ["read_file", "write_file", "search_files", "list_directory", "create_directory"],
+    resources: ["file:///home/**/*.md", "file:///home/**/*.txt"],
+    stars: 12400,
+    status: "online",
+    connections: 8420
+  },
+  {
+    name: "GitHub Server",
+    emoji: "🐙",
+    category: "Development",
+    desc: "Create issues, manage PRs, search repos, and interact with the GitHub API.",
+    tools: ["create_issue", "list_prs", "search_repos", "get_file_contents", "push_files"],
+    resources: ["github://repos/*", "github://users/*"],
+    stars: 9800,
+    status: "online",
+    connections: 6340
+  },
+  {
+    name: "PostgreSQL Server",
+    emoji: "🐘",
+    category: "Database",
+    desc: "Execute SQL queries, explore schemas, and manage PostgreSQL databases securely.",
+    tools: ["query", "list_tables", "describe_table", "insert_row"],
+    resources: ["postgres://tables/*", "postgres://schemas/*"],
+    stars: 5600,
+    status: "online",
+    connections: 3210
+  },
+  {
+    name: "Slack Server",
+    emoji: "💬",
+    category: "Communication",
+    desc: "Send messages, read channels, manage threads, and search Slack workspaces.",
+    tools: ["send_message", "list_channels", "search_messages", "get_thread"],
+    resources: ["slack://channels/*", "slack://messages/*"],
+    stars: 4300,
+    status: "online",
+    connections: 2890
+  },
+  {
+    name: "Brave Search Server",
+    emoji: "🔍",
+    category: "Search",
+    desc: "Perform web searches with Brave Search API for real-time information retrieval.",
+    tools: ["web_search", "local_search"],
+    resources: [],
+    stars: 7200,
+    status: "online",
+    connections: 5100
+  },
+  {
+    name: "Puppeteer Server",
+    emoji: "🎭",
+    category: "Browser",
+    desc: "Browser automation — navigate, screenshot, click, and scrape web pages.",
+    tools: ["navigate", "screenshot", "click", "fill", "evaluate"],
+    resources: ["puppeteer://pages/*"],
+    stars: 6800,
+    status: "online",
+    connections: 4200
+  },
+  {
+    name: "Memory Server",
+    emoji: "🧠",
+    category: "AI Infra",
+    desc: "Persistent key-value memory store for AI agents to remember context across sessions.",
+    tools: ["store", "retrieve", "search", "delete"],
+    resources: ["memory://entities/*", "memory://relations/*"],
+    stars: 8900,
+    status: "online",
+    connections: 6800
+  },
+  {
+    name: "Sequential Thinking",
+    emoji: "💡",
+    category: "Reasoning",
+    desc: "Structured step-by-step thinking and problem-solving through sequential analysis.",
+    tools: ["think", "evaluate", "decide", "plan"],
+    resources: [],
+    stars: 5100,
+    status: "online",
+    connections: 3700
+  },
+  {
+    name: "Google Drive Server",
+    emoji: "📊",
+    category: "Productivity",
+    desc: "Search, read, and manage Google Drive files including Docs, Sheets, and Slides.",
+    tools: ["search_files", "read_file", "create_file", "list_folders"],
+    resources: ["gdrive://files/*"],
+    stars: 3400,
+    status: "online",
+    connections: 2100
+  }
+];
+
+const totalTools = servers.reduce((sum, s) => sum + s.tools.length, 0);
+const totalResources = servers.reduce((sum, s) => sum + s.resources.length, 0);
+
+// Animate stats
+function animateCount(el, target, duration = 1500) {
+  let start = 0;
+  const step = target / (duration / 16);
+  const timer = setInterval(() => {
+    start += step;
+    if (start >= target) { start = target; clearInterval(timer); }
+    el.textContent = Math.round(start).toLocaleString();
+  }, 16);
+}
+
+animateCount(document.getElementById('statServers'), servers.length);
+animateCount(document.getElementById('statTools'), totalTools);
+animateCount(document.getElementById('statResources'), totalResources);
+
+// Protocol flow steps
+const steps = [
+  { msg: '// Step 1: AI Host initiates request\n{\n  "role": "user",\n  "content": "Read my README.md and summarize it"\n}\n\n→ Host detects file access need → routes to MCP Client', node: 0 },
+  { msg: '// Step 2: MCP Client formats JSON-RPC\n{\n  "jsonrpc": "2.0",\n  "method": "tools/call",\n  "params": {\n    "name": "read_file",\n    "arguments": { "path": "README.md" }\n  },\n  "id": 1\n}\n\n→ Client sends via stdio/SSE transport', node: 1 },
+  { msg: '// Step 3: MCP Server processes\n→ Authenticates request\n→ Validates path against allowlist\n→ Reads file from filesystem\n→ Returns structured result', node: 2 },
+  { msg: '// Step 4: Response flows back\n{\n  "jsonrpc": "2.0",\n  "result": {\n    "content": [{\n      "type": "text",\n      "text": "# My Project\\nA cool app that..."\n    }]\n  },\n  "id": 1\n}\n\n✅ AI Host receives file content → generates summary', node: 3 }
+];
+
+function showStep(idx) {
+  const nodes = document.querySelectorAll('.flow-node');
+  const arrows = document.querySelectorAll('.flow-arrow');
+  nodes.forEach(n => n.classList.remove('active'));
+  arrows.forEach(a => a.classList.remove('active'));
+  nodes[idx].classList.add('active');
+  for (let i = 0; i < idx; i++) arrows[i].classList.add('active');
+
+  const msg = document.getElementById('flowMessage');
+  msg.classList.add('visible');
+  msg.textContent = steps[idx].msg;
+}
+
+// Auto-play
+let autoStep = 0;
+function autoPlay() {
+  showStep(autoStep);
+  autoStep = (autoStep + 1) % steps.length;
+}
+autoPlay();
+setInterval(autoPlay, 4000);
+
+// Render server cards
+const grid = document.getElementById('serverGrid');
+servers.forEach(s => {
+  const card = document.createElement('div');
+  card.className = 'server-card';
+  card.onclick = () => selectServer(s);
+  card.innerHTML = `
+    <div class="server-header">
+      <div class="server-emoji">${s.emoji}</div>
+      <div>
+        <div class="server-name">${s.name}</div>
+        <div class="server-category">${s.category}</div>
+      </div>
+    </div>
+    <div class="server-desc">${s.desc}</div>
+    <div class="server-tools">${s.tools.map(t => `<span class="tool-tag">${t}</span>`).join('')}</div>
+    <div class="server-meta">
+      <span><span class="status-dot ${s.status}"></span>${s.status === 'online' ? 'Connected' : 'Offline'}</span>
+      <span>⭐ ${s.stars.toLocaleString()} · 👥 ${s.connections.toLocaleString()}</span>
+    </div>
+  `;
+  grid.appendChild(card);
+});
+
+let selectedServer = null;
+
+function selectServer(s) {
+  selectedServer = s;
+  const input = document.getElementById('mcpInput');
+  input.value = JSON.stringify({
+    jsonrpc: "2.0",
+    method: "tools/list",
+    params: { server: s.name },
+    id: 1
+  }, null, 2);
+}
+
+// MCP simulation
+const output = document.getElementById('mcpOutput');
+
+function typeText(text, el) {
+  el.innerHTML = '';
+  let i = 0;
+  const interval = setInterval(() => {
+    if (i < text.length) {
+      el.innerHTML = syntaxHighlight(text.slice(0, i + 1)) + '<span class="typing-cursor"></span>';
+      i++;
+    } else {
+      el.innerHTML = syntaxHighlight(text);
+      clearInterval(interval);
+    }
+  }, 8);
+}
+
+function syntaxHighlight(json) {
+  return json.replace(/("(?:[^"\\]|\\.)*")\s*:/g, '<span class="json-key">$1</span>:')
+             .replace(/:\s*("(?:[^"\\]|\\.)*")/g, ': <span class="json-string">$1</span>')
+             .replace(/:\s*(\d+)/g, ': <span class="json-number">$1</span>')
+             .replace(/:\s*(true|false)/g, ': <span class="json-bool">$1</span>');
+}
+
+function sendMCPRequest() {
+  const input = document.getElementById('mcpInput').value;
+  let parsed;
+  try { parsed = JSON.parse(input); } catch(e) {
+    typeText('// ❌ Invalid JSON\n// Fix your request and try again', output);
+    return;
+  }
+
+  const method = parsed.method || 'unknown';
+  const srv = selectedServer || servers[0];
+  let response;
+
+  if (method === 'tools/list') {
+    response = {
+      jsonrpc: "2.0",
+      result: {
+        tools: srv.tools.map(t => ({
+          name: t,
+          description: `Execute ${t} on ${srv.name}`,
+          inputSchema: { type: "object", properties: {} }
+        }))
+      },
+      id: parsed.id || 1
+    };
+  } else if (method === 'tools/call') {
+    const toolName = parsed.params?.name || 'unknown';
+    response = {
+      jsonrpc: "2.0",
+      result: {
+        content: [{
+          type: "text",
+          text: `✅ Successfully executed "${toolName}" on ${srv.name}\n\nResult: Operation completed. ${Math.random() > 0.5 ? 'Data returned successfully.' : 'State updated.'}`
+        }]
+      },
+      id: parsed.id || 1
+    };
+  } else if (method === 'resources/list') {
+    response = {
+      jsonrpc: "2.0",
+      result: {
+        resources: srv.resources.map(r => ({ uri: r, name: r.split('://')[1] }))
+      },
+      id: parsed.id || 1
+    };
+  } else if (method === 'initialize') {
+    response = {
+      jsonrpc: "2.0",
+      result: {
+        protocolVersion: "2024-11-05",
+        capabilities: { tools: { listChanged: true }, resources: { subscribe: true } },
+        serverInfo: { name: srv.name, version: "1.0.0" }
+      },
+      id: parsed.id || 1
+    };
+  } else {
+    response = { jsonrpc: "2.0", error: { code: -32601, message: "Method not found" }, id: parsed.id || 1 };
+  }
+
+  typeText(JSON.stringify(response, null, 2), output);
+}
+
+function listTools() {
+  const srv = selectedServer || servers[0];
+  const response = {
+    jsonrpc: "2.0",
+    result: {
+      server: srv.name,
+      tools: srv.tools.map(t => ({
+        name: t,
+        description: `Execute ${t} via MCP`,
+        inputSchema: { type: "object" }
+      }))
+    },
+    id: 1
+  };
+  typeText(JSON.stringify(response, null, 2), output);
+}
+
+function listResources() {
+  const srv = selectedServer || servers[0];
+  const response = {
+    jsonrpc: "2.0",
+    result: {
+      server: srv.name,
+      resources: srv.resources.map(r => ({
+        uri: r,
+        name: r,
+        mimeType: "text/plain"
+      }))
+    },
+    id: 2
+  };
+  typeText(JSON.stringify(response, null, 2), output);
+}
+
+function clearOutput() {
+  output.innerHTML = '<span class="typing-cursor"></span>';
+}
+
+// Initial message
+document.getElementById('mcpInput').value = JSON.stringify({
+  jsonrpc: "2.0",
+  method: "initialize",
+  params: {
+    protocolVersion: "2024-11-05",
+    clientInfo: { name: "MCP Explorer", version: "1.0.0" }
+  },
+  id: 1
+}, null, 2);
+</script>
+
+</body>
+</html>
